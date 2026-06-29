@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Business Directory - Advanced</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary: #0891b2;
+            --accent: #06b6d4;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --bg-light: #f8fafc;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+            --border: #e2e8f0;
+        }
+        body {
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #0f766e 0%, #164e63 50%, #0c4a6e 100%);
+            color: var(--text-primary);
+            padding: 2rem 1rem;
+            min-height: 100vh;
+            position: relative;
+            overflow-x: hidden;
+        }
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at 20% 50%, rgba(8, 145, 178, 0.15) 0%, transparent 50%),
+                        radial-gradient(circle at 80% 80%, rgba(6, 182, 212, 0.15) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: -1;
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header { margin-bottom: 3rem; animation: fadeInDown 0.8s ease; }
+        .header h1 { 
+            font-size: 3rem;
+            font-weight: 900;
+            color: white;
+            text-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+            margin-bottom: 0.5rem;
+        }
+        .upload-section {
+            background: linear-gradient(135deg, rgba(240, 253, 250, 0.95) 0%, rgba(224, 247, 250, 0.9) 100%);
+            border: 0;
+            border-radius: 20px;
+            padding: 3rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+            backdrop-filter: blur(10px);
+            animation: fadeInUp 0.8s ease 0.2s both;
+        }
+        .upload-area {
+            border: 3px dashed var(--primary);
+            border-radius: 16px;
+            padding: 3rem;
+            background: linear-gradient(135deg, rgba(8, 145, 178, 0.08), rgba(6, 182, 212, 0.08));
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+        .upload-area::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            transition: left 0.5s;
+        }
+        .upload-area:hover::before {
+            left: 100%;
+        }
+        .upload-area:hover { 
+            border-color: var(--accent);
+            background: linear-gradient(135deg, rgba(8, 145, 178, 0.15), rgba(6, 182, 212, 0.15));
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(6, 182, 212, 0.35);
+        }
+        .upload-area.dragover { 
+            border-color: var(--accent);
+            background: linear-gradient(135deg, rgba(8, 145, 178, 0.2), rgba(6, 182, 212, 0.2));
+            transform: scale(1.02);
+        }
+        #fileInput { display: none; }
+        
+        .filters {
+            background: rgba(240, 253, 250, 0.95);
+            border-radius: 20px;
+            padding: 2.5rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+            display: none;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(6, 182, 212, 0.15);
+            animation: fadeInUp 0.8s ease 0.3s both;
+        }
+        .filters.show { display: block; }
+        .filters h3 { 
+            margin-bottom: 2rem; 
+            font-size: 1.3rem; 
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 700;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+        }
+        .form-group { 
+            display: flex; 
+            flex-direction: column; 
+            position: relative;
+            animation: slideIn 0.5s ease;
+        }
+        .form-group label { 
+            font-size: 0.85rem; 
+            font-weight: 700; 
+            margin-bottom: 0.7rem; 
+            text-transform: uppercase;
+            color: var(--text-primary);
+            letter-spacing: 0.5px;
+        }
+        
+        select, input {
+            padding: 0.9rem 1rem;
+            border: 2px solid var(--border);
+            border-radius: 10px;
+            font-size: 0.95rem;
+            font-family: inherit;
+            background: rgba(240, 253, 250, 0.8);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        select:hover, input:hover {
+            border-color: var(--primary);
+            box-shadow: 0 4px 12px rgba(6, 182, 212, 0.2);
+        }
+        select:focus, input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px rgba(8, 145, 178, 0.15);
+        }
+        
+        .autocomplete-list {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: rgba(240, 253, 250, 0.98);
+            border: 2px solid var(--primary);
+            border-top: none;
+            border-radius: 0 0 12px 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            display: none;
+            z-index: 1000;
+            margin-top: -2px;
+            box-shadow: 0 10px 30px rgba(8, 145, 178, 0.25);
+        }
+        
+        .autocomplete-list.show { display: block; animation: slideDown 0.3s ease; }
+        
+        .autocomplete-item {
+            padding: 1rem;
+            cursor: pointer;
+            border-bottom: 1px solid var(--border);
+            transition: all 0.2s ease;
+        }
+        
+        .autocomplete-item:hover {
+            background: linear-gradient(135deg, rgba(8, 145, 178, 0.15), rgba(6, 182, 212, 0.1));
+            padding-left: 1.3rem;
+        }
+        
+        .autocomplete-item.selected {
+            background: linear-gradient(135deg, rgba(8, 145, 178, 0.15), rgba(6, 182, 212, 0.1));
+            border-left: 3px solid var(--primary);
+        }
+
+        .autocomplete-item strong {
+            color: var(--primary);
+            font-weight: 700;
+            background: rgba(6, 182, 212, 0.25);
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+        
+        .sort-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+            padding-top: 2rem;
+            border-top: 2px solid var(--border);
+        }
+        
+        .sort-option {
+            display: flex;
+            flex-direction: column;
+            animation: slideIn 0.5s ease;
+        }
+        
+        .sort-option label {
+            font-size: 0.85rem;
+            font-weight: 700;
+            margin-bottom: 0.7rem;
+            text-transform: uppercase;
+            color: var(--text-primary);
+            letter-spacing: 0.5px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+            padding-top: 2rem;
+            border-top: 2px solid var(--border);
+        }
+        .stat {
+            background: linear-gradient(135deg, rgba(8, 145, 178, 0.12), rgba(6, 182, 212, 0.08));
+            border-radius: 12px;
+            padding: 1.5rem;
+            text-align: center;
+            border: 1px solid rgba(6, 182, 212, 0.3);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            animation: fadeIn 0.6s ease;
+        }
+        .stat:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(6, 182, 212, 0.25);
+        }
+        .stat-label { 
+            font-size: 0.7rem; 
+            color: var(--text-secondary); 
+            text-transform: uppercase; 
+            margin-bottom: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        .stat-value { 
+            font-size: 2rem; 
+            font-weight: 800; 
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .results {
+            display: grid;
+            gap: 1.5rem;
+            margin-top: 2rem;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .card {
+            background: rgba(240, 253, 250, 0.9);
+            border: 2px solid var(--border);
+            border-radius: 16px;
+            padding: 1.8rem;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            animation: slideIn 0.5s ease-out forwards;
+            opacity: 0;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            position: relative;
+            overflow: hidden;
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--primary), var(--accent));
+        }
+        @keyframes slideIn { to { opacity: 1; } }
+        @keyframes fadeInDown { 
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeInUp { 
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.05);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(135deg, var(--accent), var(--primary));
+        }
+        .card:hover {
+            border-color: var(--primary);
+            box-shadow: 0 15px 35px rgba(6, 182, 212, 0.25);
+            transform: translateY(-8px);
+        }
+        
+        .accordion-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            padding: 1rem;
+            margin: -1.8rem -1.8rem 0 -1.8rem;
+            background: linear-gradient(135deg, rgba(8, 145, 178, 0.1), rgba(6, 182, 212, 0.05));
+            border-radius: 16px 16px 0 0;
+            user-select: none;
+            transition: all 0.3s ease;
+        }
+        .accordion-header:hover {
+            background: linear-gradient(135deg, rgba(8, 145, 178, 0.15), rgba(6, 182, 212, 0.1));
+        }
+        
+        .accordion-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin: 0;
+        }
+        
+        .accordion-toggle {
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--primary);
+            color: white;
+            border-radius: 50%;
+            font-weight: bold;
+            transition: transform 0.3s ease;
+            flex-shrink: 0;
+        }
+        
+        .accordion-toggle.open {
+            transform: rotate(180deg);
+        }
+        
+        .accordion-content {
+            max-height: 1000px;
+            overflow: hidden;
+            transition: max-height 0.3s ease, opacity 0.3s ease;
+            opacity: 1;
+        }
+        
+        .accordion-content.collapsed {
+            max-height: 0;
+            opacity: 0;
+        }
+        
+        .card-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.8rem;
+            padding-top: 1.2rem;
+            border-top: 1px solid var(--border);
+        }
+        .field-label { 
+            font-size: 0.75rem; 
+            color: var(--text-secondary); 
+            text-transform: uppercase; 
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            margin-bottom: 0.5rem;
+        }
+        .field-value { 
+            font-size: 0.95rem; 
+            color: var(--text-primary); 
+            margin-top: 0.3rem; 
+            word-break: break-word;
+            font-weight: 500;
+        }
+        .empty { 
+            text-align: center; 
+            padding: 4rem 3rem; 
+            color: var(--text-secondary);
+            font-size: 1rem;
+            background: rgba(8, 145, 178, 0.08);
+            border-radius: 12px;
+            border: 2px dashed var(--border);
+        }
+        
+        .result-header { 
+            padding: 1.5rem;
+            background: linear-gradient(135deg, rgba(8, 145, 178, 0.12), rgba(6, 182, 212, 0.08));
+            border-radius: 12px;
+            border-left: 4px solid var(--primary);
+            margin-bottom: 1.5rem;
+            display: none;
+            animation: slideDown 0.3s ease;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        .result-header.show { display: block; }
+        .result-header strong {
+            color: var(--primary);
+            font-weight: 700;
+        }
+        
+        @media (max-width: 768px) {
+            .card-content { grid-template-columns: 1fr; }
+            .grid { grid-template-columns: 1fr; }
+            .header h1 { font-size: 2rem; }
+            .upload-area { padding: 2rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎯 Advanced Business Directory</h1>
+            <p class="header-text">Upload Excel - Auto-detect sheets, search with suggestions, sort results</p>
+        </div>
+
+        <div class="upload-section">
+            <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+                <div style="font-size: 3rem; margin-bottom: 1.2rem; animation: bounce 2s infinite;">📁</div>
+                <div style="font-size: 1.3rem; font-weight: 700; margin-bottom: 0.8rem; background: linear-gradient(135deg, var(--primary), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Click or Drag Excel File</div>
+                <div style="font-size: 0.95rem; color: var(--text-secondary); font-weight: 500;">Supported: .xlsx, .xls Files</div>
+            </div>
+            <input type="file" id="fileInput" accept=".xlsx,.xls" onchange="handleFileUpload(event)">
+        </div>
+
+        <div class="filters" id="filters">
+            <h3>📂 Filters & Sort</h3>
+            <div class="grid" id="filterGrid"></div>
+            
+            <div class="sort-section">
+                <div class="sort-option">
+                    <label>📊 Sort By Column</label>
+                    <select id="sortColumn" onchange="updateResults()">
+                        <option value="">No Sort</option>
+                    </select>
+                </div>
+                <div class="sort-option">
+                    <label>⬆️ ⬇️ Sort Order</label>
+                    <select id="sortOrder" onchange="updateResults()">
+                        <option value="asc">Ascending (A-Z, 0-9)</option>
+                        <option value="desc">Descending (Z-A, 9-0)</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="stats">
+                <div class="stat">
+                    <div class="stat-label">Sheets</div>
+                    <div class="stat-value" id="sheetCountStat">0</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">Total Records</div>
+                    <div class="stat-value" id="totalStat">0</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">Results</div>
+                    <div class="stat-value" id="resultStat">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="result-header" id="resultHeader"></div>
+        <div class="results" id="results"></div>
+    </div>
+
+    <script>
+        let allData = {};
+        let selectedSheet = null;
+        let searchCol = null;
+
+        const uploadArea = document.getElementById('uploadArea');
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            handleFileUpload({target: {files: e.dataTransfer.files}});
+        });
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                if (typeof XLSX === 'undefined') {
+                    alert('XLSX library failed to load');
+                    return;
+                }
+                try {
+                    const workbook = XLSX.read(e.target.result, {type: 'binary'});
+                    allData = {};
+
+                    workbook.SheetNames.forEach(sheetName => {
+                        const worksheet = workbook.Sheets[sheetName];
+                        const jsonData = XLSX.utils.sheet_to_json(worksheet, {defval: ''});
+                        
+                        if (jsonData && jsonData.length > 0) {
+                            const headers = Object.keys(jsonData[0]);
+                            allData[sheetName] = {
+                                headers: headers,
+                                rows: jsonData
+                            };
+                        }
+                    });
+
+                    if (Object.keys(allData).length > 0) {
+                        selectedSheet = Object.keys(allData)[0];
+                        document.getElementById('sheetCountStat').textContent = Object.keys(allData).length;
+                        document.getElementById('totalStat').textContent = allData[selectedSheet].rows.length;
+                        document.getElementById('filters').classList.add('show');
+                        renderFilters();
+                        updateResults();
+                    } else {
+                        alert('Excel file valid data not found');
+                    }
+                } catch (err) {
+                    alert('Error: ' + err.message);
+                }
+            };
+            reader.readAsBinaryString(file);
+        }
+
+        function renderFilters() {
+            const headers = allData[selectedSheet].headers;
+            const rows = allData[selectedSheet].rows;
+            let html = '<div class="form-group"><label>Sheet</label><select onchange="selectSheet(this.value)">';
+            
+            for (let sheet in allData) {
+                html += '<option value="' + sheet + '" ' + (sheet === selectedSheet ? 'selected' : '') + '>' + sheet + ' (' + allData[sheet].rows.length + ')</option>';
+            }
+            html += '</select></div>';
+
+            // Only build filters for these specific columns: Price, Rating, Area
+            const keywordOrder = ['price', 'rating', 'area'];
+            let matchedCols = {};
+            for (let h of headers) {
+                let lower = h.toLowerCase();
+                for (let key of keywordOrder) {
+                    if (!matchedCols[key] && lower.includes(key)) {
+                        matchedCols[key] = h;
+                    }
+                }
+            }
+
+            for (let key of keywordOrder) {
+                let h = matchedCols[key];
+                if (!h) continue;
+                let unique = new Set();
+                for (let r of rows) {
+                    let val = String(r[h] || '').trim();
+                    if (val) unique.add(val);
+                }
+                let arr = Array.from(unique).sort((a, b) => {
+                    let an = parseFloat(a), bn = parseFloat(b);
+                    if (!isNaN(an) && !isNaN(bn)) return an - bn;
+                    return a.localeCompare(b);
+                }).slice(0, 100);
+                if (arr.length > 0) {
+                    html += '<div class="form-group" data-filter-col="' + h + '"><label>' + h + '</label><select onchange="updateResults()"><option value="">All</option>';
+                    for (let v of arr) {
+                        html += '<option value="' + v + '">' + v + '</option>';
+                    }
+                    html += '</select></div>';
+                }
+            }
+
+            // Find brand/name column for search (fallback to first column)
+            searchCol = headers.find(h => /brand|name/i.test(h)) || headers[0];
+
+            html += '<div class="form-group"><label>🔍 Search Brand Name</label><input type="text" id="searchInput" placeholder="Type brand/name..." onkeyup="handleSearch(event)" autocomplete="off"><div class="autocomplete-list" id="autoList"></div></div>';
+            
+            document.getElementById('filterGrid').innerHTML = html;
+            
+            // Update sort column dropdown
+            let sortHtml = '<option value="">No Sort</option>';
+            for (let h of headers) {
+                sortHtml += '<option value="' + h + '">' + h + '</option>';
+            }
+            document.getElementById('sortColumn').innerHTML = sortHtml;
+        }
+
+        function selectSheet(name) {
+            selectedSheet = name;
+            document.getElementById('totalStat').textContent = allData[name].rows.length;
+            renderFilters();
+            updateResults();
+        }
+
+        function handleSearch(event) {
+            const input = document.getElementById('searchInput');
+            const list = document.getElementById('autoList');
+            const search = input.value.toLowerCase().trim();
+            
+            if (!search) {
+                list.classList.remove('show');
+                updateResults();
+                return;
+            }
+
+            const headers = allData[selectedSheet].headers;
+            const rows = allData[selectedSheet].rows;
+            const firstCol = searchCol || headers[0];
+            
+            let suggestions = new Set();
+            for (let r of rows) {
+                let val = String(r[firstCol] || '').toLowerCase();
+                if (val.includes(search)) {
+                    suggestions.add(String(r[firstCol]));
+                }
+            }
+
+            let sugArr = Array.from(suggestions).sort().slice(0, 20);
+            
+            if (sugArr.length > 0) {
+                let html = '';
+                for (let s of sugArr) {
+                    // Highlight the matching part
+                    let regex = new RegExp('(' + search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+                    let highlighted = s.replace(regex, '<strong>$1</strong>');
+                    html += '<div class="autocomplete-item" onclick="selectSuggestion(\'' + s.replace(/'/g, "\\'") + '\')" title="' + s + '">' + highlighted + '</div>';
+                }
+                list.innerHTML = html;
+                list.classList.add('show');
+            } else {
+                list.classList.remove('show');
+            }
+            
+            updateResults();
+        }
+
+        function selectSuggestion(val) {
+            document.getElementById('searchInput').value = val;
+            document.getElementById('autoList').classList.remove('show');
+            updateResults();
+        }
+
+        function updateResults() {
+            const headers = allData[selectedSheet].headers;
+            const rows = allData[selectedSheet].rows;
+            const input = document.getElementById('searchInput');
+
+            let filters = {};
+            document.querySelectorAll('[data-filter-col]').forEach(group => {
+                const col = group.getAttribute('data-filter-col');
+                const select = group.querySelector('select');
+                if (select && select.value) {
+                    filters[col] = select.value.toLowerCase();
+                }
+            });
+
+            let search = input ? input.value.toLowerCase() : '';
+
+            let filtered = [];
+            for (let r of rows) {
+                let ok = true;
+                for (let f in filters) {
+                    let filterValue = filters[f];
+                    let rowValue = String(r[f] || '').toLowerCase();
+                    
+                    // If this is the price column, use numeric less-than-or-equal comparison
+                    if (f.toLowerCase().includes('price')) {
+                        let rowPrice = parseFloat(rowValue);
+                        let filterPrice = parseFloat(filterValue);
+                        if (!isNaN(rowPrice) && !isNaN(filterPrice)) {
+                            if (rowPrice > filterPrice) {
+                                ok = false;
+                                break;
+                            }
+                        } else if (!rowValue.includes(filterValue)) {
+                            ok = false;
+                            break;
+                        }
+                    } else {
+                        // For non-price columns, use substring matching
+                        if (!rowValue.includes(filterValue)) {
+                            ok = false;
+                            break;
+                        }
+                    }
+                }
+                if (!ok) continue;
+
+                if (search) {
+                    let found = false;
+                    for (let h of headers) {
+                        if (String(r[h] || '').toLowerCase().includes(search)) {
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found) continue;
+                }
+
+                filtered.push(r);
+            }
+
+            // Sort results
+            const sortCol = document.getElementById('sortColumn').value;
+            const sortOrder = document.getElementById('sortOrder').value;
+            
+            if (sortCol) {
+                filtered.sort((a, b) => {
+                    let aVal = String(a[sortCol] || '').toLowerCase();
+                    let bVal = String(b[sortCol] || '').toLowerCase();
+                    
+                    // Try numeric sort
+                    let aNum = parseFloat(aVal);
+                    let bNum = parseFloat(bVal);
+                    
+                    let result = 0;
+                    if (!isNaN(aNum) && !isNaN(bNum)) {
+                        result = aNum - bNum;
+                    } else {
+                        result = aVal.localeCompare(bVal);
+                    }
+                    
+                    return sortOrder === 'asc' ? result : -result;
+                });
+            }
+
+            document.getElementById('resultStat').textContent = filtered.length;
+
+            let resultsDiv = document.getElementById('results');
+            let headerDiv = document.getElementById('resultHeader');
+
+            if (filtered.length === 0) {
+                headerDiv.classList.remove('show');
+                resultsDiv.innerHTML = '<div class="empty">कोई results नहीं मिले</div>';
+                return;
+            }
+
+            headerDiv.classList.add('show');
+            headerDiv.innerHTML = '<strong>' + filtered.length + ' records</strong> from ' + selectedSheet;
+
+            let html = '';
+            for (let i = 0; i < filtered.length; i++) {
+                let r = filtered[i];
+                html += '<div class="card" style="animation-delay:' + (i * 0.02) + 's">';
+                
+                // Accordion Header
+                html += '<div class="accordion-header" onclick="toggleAccordion(this)">';
+                html += '<h3 class="accordion-title">' + (r[headers[0]] || 'N/A') + '</h3>';
+                html += '<div class="accordion-toggle">▼</div>';
+                html += '</div>';
+                
+                // Accordion Content
+                html += '<div class="accordion-content">';
+                html += '<div class="card-content">';
+                
+                for (let j = 1; j < Math.min(8, headers.length); j++) {
+                    if (r[headers[j]]) {
+                        html += '<div><div class="field-label">' + headers[j] + '</div><div class="field-value">' + String(r[headers[j]]).substring(0, 100) + '</div></div>';
+                    }
+                }
+                
+                html += '</div></div></div>';
+            }
+
+            resultsDiv.innerHTML = html;
+        }
+        
+        function toggleAccordion(headerElement) {
+            const card = headerElement.parentElement;
+            const content = card.querySelector('.accordion-content');
+            const toggle = headerElement.querySelector('.accordion-toggle');
+            
+            content.classList.toggle('collapsed');
+            toggle.classList.toggle('open');
+        }
+    </script>
+</body>
+</html>
